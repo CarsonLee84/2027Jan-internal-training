@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>出席報名 · Pitch and Stitch Q3 wrap-up and Product Training</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../agenda.css">
+<style>
+[hidden]{display:none!important}
+header .in{max-width:608px}
+header h1{font:700 clamp(28px,5vw,42px)/1.12 "Hanken Grotesk","Noto Sans TC",sans-serif;margin:0 0 14px}
+header p{margin:0 0 4px;color:#cfe3f5}
+main{max-width:640px}
+form{display:grid;gap:22px}
+fieldset{border:0;margin:0;padding:0}
+legend,.lb{display:block;font-weight:700;margin:0 0 8px;padding:0}
+.opt{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt label{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+.opt label:has(:checked){border-color:var(--pink);box-shadow:inset 0 0 0 1px var(--pink)}
+.opt input{width:20px;height:20px;accent-color:var(--pink);flex:none}
+form input[type=text],form textarea{display:block;width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit;font-size:16px}
+form textarea{min-height:84px;resize:vertical}
+.small{font-size:14px;color:var(--mute);margin:6px 0 0}
+button.cta{border:0;font-size:17px;justify-content:center;min-height:52px}
+button.cta:disabled{opacity:.6;cursor:default}
+#msg{margin:0;font-weight:600}
+#msg.err{color:light-dark(#b3093f,var(--pink))}
+#done h2,#host h2{margin:0 0 8px;font-size:26px}
+.sum{display:flex;gap:24px;flex-wrap:wrap;margin:0 0 14px;font-size:18px;font-weight:700}
+#host table{width:100%;border-collapse:collapse;background:var(--card)}
+#host th,#host td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.link{background:none;border:0;padding:10px 0;text-decoration:underline;color:light-dark(#0b4f7a,var(--sky));font-size:15px}
+footer{margin-top:36px;border-top:1px solid var(--line);padding-top:8px}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <p class="k">出席報名</p>
+  <h1>Pitch and Stitch Q3 wrap-up and Product Training</h1>
+  <p>2027/1/11（一）09:00 報到，17:15 結束</p>
+  <p>台中萬豪萬楓酒店（西屯區環中路二段1155號）</p>
+</div></header>
+<main>
+  <form id="form">
+    <div>
+      <label class="lb" for="name">姓名</label>
+      <input type="text" id="name" maxlength="30" autocomplete="name" required>
+      <p class="small">之後要修改，用同一個姓名再送出一次就會更新。</p>
+    </div>
+    <fieldset><legend>是否出席</legend><div class="opt">
+      <label><input type="radio" name="attend" value="yes" required>會出席</label>
+      <label><input type="radio" name="attend" value="no">無法出席</label>
+    </div></fieldset>
+    <fieldset id="mealBox"><legend>午餐</legend><div class="opt">
+      <label><input type="radio" name="meal" value="meat" checked>葷食</label>
+      <label><input type="radio" name="meal" value="veg">素食</label>
+    </div></fieldset>
+    <div>
+      <label class="lb" for="note">飲食禁忌或備註（選填）</label>
+      <textarea id="note" maxlength="300"></textarea>
+      <p class="small">你填的內容只有主辦人 Carson 看得到。</p>
+    </div>
+    <button class="cta" id="send">送出報名</button>
+    <p id="msg" role="status"></p>
+  </form>
+  <section id="done" hidden>
+    <h2 id="doneT"></h2>
+    <p id="doneP"></p>
+    <p><a class="cta" href="../">看當天議程</a></p>
+    <button class="link" id="again">修改或幫別人填</button>
+  </section>
+  <section id="host" hidden>
+    <h2>報名名單</h2>
+    <div class="sum" id="sum"></div>
+    <table><thead><tr><th>姓名</th><th>出席</th><th>午餐</th><th>備註</th></tr></thead><tbody id="rows"></tbody></table>
+    <button class="link" id="copy">複製名單（可貼到 Excel）</button>
+  </section>
+  <footer><button class="link" id="hostBtn">主辦人查看名單</button> <span id="hostMsg" class="small"></span></footer>
+</main>
+<script src="../store.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const pick = n => document.querySelector(`input[name=${n}]:checked`)?.value || '';
+const keyOf = n => encodeURIComponent(n.toLowerCase()).replace(/\./g, '%2E');
+const MEAL = { meat: '葷食', veg: '素食', none: '' };
+let fb = null;
+const open = () => fb ||= window.openFirebase().catch(e => { fb = null; throw e; });
+open().catch(() => {});
+const limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+
+$('form').addEventListener('change', () => { $('mealBox').hidden = pick('attend') === 'no'; });
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('name').value.replace(/\s+/g, ' ').trim(), attend = pick('attend');
+  if (!name) { $('msg').className = 'err'; $('msg').textContent = '請填姓名。'; return; }
+  $('send').disabled = true; $('msg').className = ''; $('msg').textContent = '送出中…';
+  try {
+    const { fs, db } = await limit(open(), 12000);
+    await limit(fs.setDoc(fs.doc(db, 'rsvp', keyOf(name)), { name, attend, meal: attend === 'yes' ? pick('meal') : 'none', note: $('note').value.trim(), ts: Date.now() }), 12000);
+    $('doneT').textContent = attend === 'yes' ? `${name}，已完成報名` : `${name}，已收到`;
+    $('doneP').textContent = attend === 'yes' ? '1/11 台中見。' : '已記錄你無法出席。';
+    $('form').hidden = true; $('done').hidden = false; $('msg').textContent = '';
+  } catch (err) {
+    console.error(err);
+    $('msg').className = 'err'; $('msg').textContent = '還沒送出成功。請再按一次，或換手機網路再試。';
+  }
+  $('send').disabled = false;
+});
+$('again').onclick = () => { $('form').reset(); $('mealBox').hidden = false; $('form').hidden = false; $('done').hidden = true; $('name').focus(); };
+
+let list = [];
+$('hostBtn').onclick = async () => {
+  try {
+    const { app, fs, db, auth } = await open(), A = await auth(), au = A.getAuth(app);
+    $('hostMsg').textContent = '登入中…';
+    if (!au.currentUser?.email) await A.signInWithPopup(au, new A.GoogleAuthProvider());
+    fs.onSnapshot(fs.collection(db, 'rsvp'), s => {
+      list = s.docs.map(d => d.data()).sort((a, b) => (a.attend < b.attend) - (a.attend > b.attend) || a.name.localeCompare(b.name, 'zh-Hant'));
+      const yes = list.filter(x => x.attend === 'yes');
+      $('sum').textContent = `出席 ${yes.length} 人　無法出席 ${list.length - yes.length} 人　素食 ${yes.filter(x => x.meal === 'veg').length} 人`;
+      $('rows').replaceChildren(...list.map(x => { const tr = document.createElement('tr'); for (const t of [x.name, x.attend === 'yes' ? '會出席' : '無法出席', MEAL[x.meal] || '', x.note || '']) { const td = document.createElement('td'); td.textContent = t; tr.append(td); } return tr; }));
+      $('host').hidden = false; $('hostMsg').textContent = '';
+    }, () => { $('hostMsg').textContent = '這個帳號不是主辦人，看不到名單。'; });
+  } catch (e) { console.error(e); $('hostMsg').textContent = '沒有登入成功，請再試一次。'; }
+};
+$('copy').onclick = async () => {
+  const safe = t => String(t).replace(/[\t\n]+/g, ' ').replace(/^([=+\-@])/, "'$1");
+  const t = [['姓名', '出席', '午餐', '備註'], ...list.map(x => [x.name, x.attend === 'yes' ? '會出席' : '無法出席', MEAL[x.meal] || '', x.note || ''])].map(r => r.map(safe).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = '已複製'; } catch (e) { $('copy').textContent = '沒有複製成功，請手動選取表格'; }
+  setTimeout(() => $('copy').textContent = '複製名單（可貼到 Excel）', 2500);
+};
+}
+</script>
+</body>
+</html>

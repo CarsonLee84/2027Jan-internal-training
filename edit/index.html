@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>編輯 · Pitch and Stitch Q3 wrap-up and Product Training</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../agenda.css">
+</head>
+<body class="" data-mode="edit">
+<header>
+  <div class="in">
+    <p class="k">Product training · DVG · FYC · MS</p>
+    <textarea id="title" rows="1" aria-label="活動名稱">Pitch and Stitch Q3 wrap-up and Product Training</textarea>
+    <input id="subtitle" aria-label="副標" value="">
+    <div class="meta">
+      <label>日期 <input id="date" aria-label="日期"></label>
+      <label>地點 <textarea id="loc" rows="1" aria-label="地點"></textarea></label>
+      <label>時間 <span class="ro" id="span">—</span></label>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="bar">
+    <button class="add" id="addItem">＋ 新增議程</button>
+    <a class="lk" href="../">與會者看到的頁面</a>
+    <span id="status">連線中…</span>
+  </div>
+  <p class="hint">「新增議程」會加在 Opening 之後，再拖拉到想要的位置；也可以按每一行右邊的 ＋，直接插入該行下方。拖拉左側把手（或用 ↑ ↓）調整順序；改「時長」後，整天的時間會自動重算。Closing 固定 17:00，多出或不足的時間從手作課調整；午餐在 12:00–12:30 開始，60–75 分鐘。所有修改即時存檔，其他人打開會看到同一份。</p>
+
+  <p id="warn" role="status" hidden></p>
+  <ol id="list"></ol>
+  <div class="end"><span>結束</span><span id="endT">—</span></div>
+</main>
+<script src="../Sortable.min.js"></script>
+<script src="../store.js"></script>
+<script src="../agenda.js"></script>
+</body>
+</html>
