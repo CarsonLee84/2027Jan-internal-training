@@ -15,10 +15,10 @@ header input:focus,header textarea:focus{border-color:var(--sky);background:#0f2
 #title{display:block;resize:none;overflow:hidden;font:700 clamp(28px,5vw,46px)/1.12 "Hanken Grotesk","Noto Sans TC",sans-serif}
 #subtitle{font-size:17px;color:#cfe3f5;margin-top:6px}
 .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 24px;margin-top:18px;font-size:15px}
-.meta label{display:flex;align-items:center;gap:10px;color:var(--sky);white-space:nowrap}
-.meta label{align-items:flex-start}
-.meta label>*{margin-left:0}
-.meta label input,.meta label textarea{color:#fff;margin-left:0;padding-block:0}
+.meta>*{display:flex;align-items:center;gap:10px;color:var(--sky);white-space:nowrap}
+.meta>*{align-items:flex-start}
+.meta>*>*{margin-left:0}
+.meta>* input,.meta>* textarea{color:#fff;margin-left:0;padding-block:0}
 #loc{resize:none;overflow:hidden;white-space:pre-wrap}
 .meta .ro{color:#fff;padding:1px 7px}
 main{max-width:1040px;margin:0 auto;padding:20px 16px 60px}
@@ -60,8 +60,12 @@ body.view .bar,body.view .hint,body.view #warn,body.view .t small{display:none}
 body.view .h,body.view .act{display:none}
 body.view .row{grid-template-columns:112px minmax(0,1fr) 200px 84px}
 body.view .row.sec{grid-template-columns:minmax(0,1fr)}
-body.view input,body.view textarea{border-color:transparent!important;background:transparent!important;cursor:default}
-body.view .no:placeholder-shown,body.view .ow:placeholder-shown{display:none}
+#title.v,#loc.v{overflow:visible}
+header .v{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.meta .v{color:#fff}
+.row .v{padding:7px 9px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.row .v:empty{display:none}
+.du .v{flex:1;text-align:right;padding-inline:0;font-variant-numeric:tabular-nums}
 .end{display:flex;justify-content:space-between;padding:12px 6px;font-weight:700;border-bottom:2px solid var(--ink)}
 @media(max-width:900px){
   .row{grid-template-columns:32px minmax(0,1fr) 148px;grid-template-areas:"h t act" "h main main" "h own du"}
@@ -71,4 +75,6 @@ body.view .no:placeholder-shown,body.view .ow:placeholder-shown{display:none}
   .t{padding-top:10px}
   body.view .row{grid-template-columns:minmax(0,1fr) 90px;grid-template-areas:"t du" "main main" "own own"}
   body.view .row.sec{grid-template-columns:minmax(0,1fr);grid-template-areas:none}
+  body.view .row{gap:0 10px}
+  .main .v{padding-block:3px}.own .v{padding-block:0 4px}
 }

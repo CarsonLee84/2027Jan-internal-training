@@ -6,8 +6,15 @@ const items = new Map();      // id -> data
 const rows = new Map();       // id -> li element
 const pending = new Map();    // "id|field" -> timer
 const VIEW = document.body.dataset.mode !== 'edit';
+// The attendee page shows plain text, not read-only form fields: some browsers still draw
+// number arrows and a focus box on those. A text element here takes .value like a field does.
+const asText = el => {
+  el.classList.add('v');
+  return Object.defineProperty(el, 'value', { get: () => el.textContent, set: v => { el.textContent = v; } });
+};
+if (VIEW) for (const id of ['title', 'subtitle', 'date', 'loc']) asText($(id));
 let db = null, meta = {}, readOnly = VIEW, loaded = false;
-const fitNotes = () => { for (const n of document.querySelectorAll('#list .no')) { n.style.height = 'auto'; n.style.height = n.scrollHeight + 2 + 'px'; } };
+const fitNotes = () => { if (VIEW) return; for (const n of document.querySelectorAll('#list .no')) { n.style.height = 'auto'; n.style.height = n.scrollHeight + 2 + 'px'; } };
 addEventListener('resize', fitNotes);
 function applyMode() {
   const v = readOnly;
@@ -56,8 +63,10 @@ function saveMeta(field, value) {
 }
 
 function input(cls, field, label, type) {
-  const i = document.createElement('input');
-  i.className = cls; i.dataset.f = field; i.setAttribute('aria-label', label);
+  const i = VIEW ? asText(document.createElement('div')) : document.createElement('input');
+  i.classList.add(cls); i.dataset.f = field;
+  if (VIEW) return i;
+  i.setAttribute('aria-label', label);
   if (type) { i.type = type; i.min = 0; i.step = 5; i.inputMode = 'numeric'; }
   return i;
 }
@@ -85,8 +94,9 @@ function makeRow(id, d) {
     const t = document.createElement('div'); t.className = 't';
     t.append(document.createElement('b'), document.createElement('small'));
     const main = document.createElement('div'); main.className = 'main';
-    const no = document.createElement('textarea');
-    no.className = 'no'; no.rows = 1; no.dataset.f = 'note'; no.setAttribute('aria-label', '備註');
+    const no = VIEW ? asText(document.createElement('div')) : document.createElement('textarea');
+    no.classList.add('no'); no.dataset.f = 'note';
+    if (!VIEW) { no.rows = 1; no.setAttribute('aria-label', '備註'); }
     main.append(input('ti', 'title', '議程'), no);
     const own = document.createElement('div'); own.className = 'own';
     own.append(input('ow', 'owner', '負責人'));
@@ -121,7 +131,7 @@ function makeRow(id, d) {
 }
 
 function fill(li, d) {
-  for (const i of li.querySelectorAll('input,textarea')) {
+  for (const i of li.querySelectorAll('[data-f]')) {
     const f = i.dataset.f;
     if (document.activeElement === i || pending.has(li.dataset.id + '|' + f)) continue;
     const v = d[f] ?? (f === 'duration' ? 0 : '');
@@ -244,7 +254,7 @@ if (!VIEW) $('addItem').onclick = () => add('item', 'opening');
 
 for (const [id, f] of [['title', 'title'], ['subtitle', 'subtitle'], ['date', 'date'], ['loc', 'location']])
   $(id).addEventListener('input', e => saveMeta(f, e.target.value));
-const fit=()=>{for(const t of [$('title'),$('loc')]){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}};
+const fit=()=>{if(VIEW)return;for(const t of [$('title'),$('loc')]){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}};
 $('title').addEventListener('input',fit);$('loc').addEventListener('input',fit);addEventListener('resize',fit);fit();
 
 function applyMeta(m) {
