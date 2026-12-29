@@ -69,10 +69,10 @@ button.cta:disabled{opacity:.6}
 </main>
 <script src="../store.js"></script>
 <script src="items.js?v=1"></script>
+<script src="crypt.js?v=1"></script>
 <script>
 {
 const $ = id => document.getElementById(id), ORD = ['第一順位', '第二順位', '第三順位'], NAME = Object.fromEntries(LEATHER);
-const keyOf = n => encodeURIComponent(n.toLowerCase()).replace(/\./g, '%2E');
 let picks = [], fb = null;
 const open = () => fb ||= window.openFirebase().catch(e => { fb = null; throw e; });
 const el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
@@ -110,7 +110,7 @@ $('form').addEventListener('submit', async e => {
   $('send').disabled = true; $('send').textContent = '送出中…'; say('');
   try {
     const { fs, db } = await limitTime(open(), 12000);
-    await limitTime(fs.setDoc(fs.doc(db, 'leather', keyOf(name)), { name, picks: [...picks], ts: Date.now() }), 12000);
+    await limitTime(fs.setDoc(fs.doc(db, 'leather', await LCRYPT.idOf(name)), { e: await LCRYPT.seal({ name, picks }), ts: Date.now() }), 12000);
     $('doneT').textContent = `${name}，已送出`;
     $('doneL').replaceChildren(...picks.map((p, i) => el('li', { className: 'card' }, el('img', { src: `img/${p}.jpg`, alt: '' }), el('span', { textContent: NAME[p] }), el('b', { textContent: ORD[i] }))));
     $('form').hidden = true; $('done').hidden = false; scrollTo(0, 0); $('doneT').focus({ preventScroll: true });

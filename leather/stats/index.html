@@ -87,17 +87,19 @@ button.ghost{border:1px solid var(--line);border-radius:8px;background:var(--car
 <div id="toast" role="status" hidden><span id="toastT"></span><button id="undo" hidden>復原</button></div>
 <script src="../../store.js"></script>
 <script src="../items.js?v=1"></script>
+<script src="../crypt.js?v=1"></script>
 <script>
 {
 const BUDGET = 24000;
 const INFO = { a01: [299, 'BE-A01'], a02: [399, 'BE-A02'], a03: [499, 'BE-A03'], a07: [499, 'BE-A07'], a09: [499, 'BE-A09'], moon: [499, ''], heart: [499, ''], a05: [590, 'BE-A05'], a04: [680, 'BE-A04'], a06: [680, 'BE-A06'], b04: [680, 'BE-B04'], a08: [760, 'BE-A08'], idv: [980, ''], idh: [980, ''], b08: [1280, 'BE-B08'], b09: [1280, 'BE-B09'], b10: [1380, 'BE-B10'] };
 const $ = id => document.getElementById(id), NAME = Object.fromEntries(LEATHER), ORD = ['第一順位', '第二順位', '第三順位'];
 const nf = n => n.toLocaleString('en-US'), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
-const KEY = Number((location.hash.match(/k=(\d+)/) || [])[1] || 0);
-let ppl = [], S = null, tt;
+const KEY = (location.hash.match(/k=([\w-]{43})/) || [])[1] || '';
+let ppl = [], S = null, tt, ADJ = '', raw = null, adj = null, run = 0;
+const seen = {};
 const use = p => p.picks[p.final || 0];
 const toast = (t, undo) => { clearTimeout(tt); $('toastT').textContent = t; $('undo').hidden = !undo; $('undo').onclick = undo ? () => { undo(); $('toast').hidden = true; } : null; $('toast').hidden = false; tt = setTimeout(() => $('toast').hidden = true, undo ? 8000 : 2600); };
-const save = async (id, d) => { try { await limitTime(S.fs.updateDoc(S.fs.doc(S.db, 'leather', id), { ...d, hk: KEY }), 12000); return true; } catch (e) { console.error(e); toast('沒有存到，請再試一次。'); return false; } };
+const save = async (id, d) => { const p = raw.find(r => r.id === id), a = adj[id]; try { await limitTime(S.fs.setDoc(S.fs.doc(S.db, 'leatherAdj', ADJ, 'p', id), { final: 0, off: false, ...(a?.ts === p.ts ? a : {}), ...d, ts: p.ts }), 12000); return true; } catch (e) { console.error(e); toast('沒有存到，請再試一次。'); return false; } };
 
 const row = {};
 $('rows').append(...LEATHER.map(([id, n]) => {
@@ -134,12 +136,26 @@ const no = '這個網址不完整，看不到統計。請用 Carson 收到的完
 if (!KEY) $('state').textContent = no;
 else (async () => {
   try {
+    let read;
+    try { read = await LCRYPT.opener(KEY); } catch (e) { $('state').textContent = no; return; }
+    ADJ = await LCRYPT.adjKey(KEY);
     S = await limitTime(window.openFirebase(), 15000);
     const { fs, db } = S;
-    fs.onSnapshot(fs.query(fs.collection(db, 'leather'), fs.limit(KEY)), s => {
-      ppl = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => !p.off && p.picks?.length === 3 && p.picks.every(x => INFO[x])).sort((a, b) => a.ts - b.ts);
-      $('main').hidden = false; draw();
-    }, e => { console.error(e); $('main').hidden = true; $('state').textContent = no; });
+    const merge = async () => {
+      if (!raw || !adj) return;
+      const me = ++run, out = [];
+      for (const r of raw) {
+        const k = r.id + r.e;
+        if (!(k in seen)) seen[k] = await read(r.e).catch(() => null);
+        const v = seen[k], a = adj[r.id]?.ts === r.ts ? adj[r.id] : {};
+        if (v && !a.off && typeof v.name === 'string' && v.picks?.length === 3 && v.picks.every(x => INFO[x])) out.push({ id: r.id, ts: r.ts, name: v.name, picks: v.picks, final: a.final || 0 });
+      }
+      if (me !== run) return;
+      ppl = out.sort((a, b) => a.ts - b.ts); $('main').hidden = false; draw();
+    };
+    const bad = e => { console.error(e); $('main').hidden = true; $('state').textContent = e.code === 'permission-denied' ? no : '連線中斷。請重新整理。'; };
+    fs.onSnapshot(fs.collection(db, 'leather'), s => { raw = s.docs.map(d => ({ id: d.id, ...d.data() })); merge(); }, bad);
+    fs.onSnapshot(fs.collection(db, 'leatherAdj', ADJ, 'p'), s => { adj = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); merge(); }, bad);
   } catch (e) { console.error(e); $('state').textContent = '連不上資料庫。請重新整理，或換手機網路再試。'; }
 })();
 addEventListener('hashchange', () => location.reload());
