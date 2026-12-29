@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>皮件手作選填</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../agenda.css?v=2">
+<style>
+[hidden]{display:none!important}
+header h1{font:700 clamp(28px,5vw,42px)/1.12 "Hanken Grotesk","Noto Sans TC",sans-serif;margin:0 0 12px}
+header p{margin:0 0 4px;color:#cfe3f5}
+header b{color:#fff}
+main{max-width:1072px;padding-bottom:210px}
+.lb,h2{display:block;font-weight:700;font-size:18px;margin:0 0 8px}
+h2{margin-top:26px}
+#name{display:block;width:100%;max-width:420px;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:16px}
+.small{font-size:14px;color:var(--mute);margin:6px 0 0}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px;margin-top:12px}
+.card{position:relative;display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden;text-align:left}
+.card img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.card span{display:block;padding:10px 12px 12px;font-weight:600;line-height:1.35}
+.card b{position:absolute;top:8px;left:8px;padding:4px 12px;border-radius:99px;background:var(--pink);color:#3a0014;font-size:15px}
+.card[aria-pressed=true]{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.dock{position:fixed;inset:auto 0 0;background:var(--sea);color:#fff;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.dock .in{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center}
+#slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none;font-size:15px;line-height:1.3}
+#slots small{display:block;color:var(--sky);font-size:13px}
+#msg{grid-column:1/-1;margin:0;font-weight:600;color:#ffb3c8}
+#msg:empty{display:none}
+button.cta{border:0;font-size:17px;justify-content:center;min-height:50px;padding-inline:26px}
+button.cta:disabled{opacity:.6}
+#done ol{list-style:none;margin:16px 0 22px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;max-width:760px}
+#done h2{font-size:26px;margin-top:6px}
+#done .card{cursor:default}
+@media(max-width:560px){#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dock .in{grid-template-columns:minmax(0,1fr)}.card span{font-size:15px;padding:8px 10px 10px}#done ol{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#done .card b{font-size:13px;padding:3px 9px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <p class="k">1/11 下午手作課</p>
+  <h1>選三款你想做的皮件</h1>
+  <p>每人現場做一件。請依想做的順序選三款，廠商會依結果備料。</p>
+  <p>最後款式由主辦人確認，可能是你的第一、第二或第三順位。</p>
+  <p><b>12/31（四）截止</b></p>
+</div></header>
+<main>
+  <form id="form" novalidate>
+    <label class="lb" for="name">姓名</label>
+    <input type="text" id="name" maxlength="30" autocomplete="name" placeholder="請填全名">
+    <p class="small">截止前要修改，用同一個姓名再送出一次就會更新。</p>
+    <h2 id="gl">依序點選三款</h2>
+    <p class="small">先點的是第一順位。再點一次可以取消。</p>
+    <div id="grid" role="group" aria-labelledby="gl"></div>
+    <div class="dock"><div class="in">
+      <p id="msg" role="alert"></p>
+      <ol id="slots" aria-live="polite"></ol>
+      <button class="cta" id="send">送出</button>
+    </div></div>
+  </form>
+  <section id="done" hidden>
+    <h2 id="doneT" tabindex="-1"></h2>
+    <p>主辦人已經收到你的選擇。</p>
+    <ol id="doneL"></ol>
+    <button class="cta" id="again">修改或幫別人填</button>
+  </section>
+  <section id="closed" hidden><h2>選填已截止</h2><p>需要更改請直接聯絡 Carson。</p></section>
+</main>
+<script src="../store.js"></script>
+<script src="items.js?v=1"></script>
+<script>
+{
+const $ = id => document.getElementById(id), ORD = ['第一順位', '第二順位', '第三順位'], NAME = Object.fromEntries(LEATHER);
+const keyOf = n => encodeURIComponent(n.toLowerCase()).replace(/\./g, '%2E');
+let picks = [], fb = null;
+const open = () => fb ||= window.openFirebase().catch(e => { fb = null; throw e; });
+const el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
+const say = t => { $('msg').textContent = t; };
+const cards = LEATHER.map(([id, n], i) => {
+  const b = el('button', { type: 'button', className: 'card', id: 'c-' + id }, el('img', { src: `img/${id}.jpg`, alt: '', loading: i < 6 ? 'eager' : 'lazy', width: 640, height: 480 }), el('span', { textContent: n }));
+  b.onclick = () => {
+    const at = picks.indexOf(id);
+    if (at >= 0) picks.splice(at, 1);
+    else if (picks.length < 3) picks.push(id);
+    else return say('已經選滿三款。要換款式，先點一下已選的款式取消。');
+    say(''); draw();
+  };
+  return b;
+});
+$('grid').append(...cards);
+function draw() {
+  LEATHER.forEach(([id], i) => {
+    const at = picks.indexOf(id), b = cards[i];
+    b.setAttribute('aria-pressed', at >= 0);
+    b.querySelector('b')?.remove();
+    if (at >= 0) b.append(el('b', { textContent: ORD[at] }));
+  });
+  $('slots').replaceChildren(...ORD.map((o, i) => el('li', {}, el('small', { textContent: o }), picks[i] ? NAME[picks[i]] : '尚未選')));
+}
+draw();
+const shut = () => { if (Date.now() < LEATHER_CLOSE) return false; $('form').hidden = true; $('done').hidden = true; $('closed').hidden = false; return true; };
+if (!shut()) open().catch(() => {});
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (shut()) return;
+  const name = $('name').value.replace(/\s+/g, ' ').trim();
+  if (!name) { say('請先填姓名。'); $('name').focus(); return; }
+  if (picks.length < 3) return say(`還要再選 ${3 - picks.length} 款。`);
+  $('send').disabled = true; $('send').textContent = '送出中…'; say('');
+  try {
+    const { fs, db } = await limitTime(open(), 12000);
+    await limitTime(fs.setDoc(fs.doc(db, 'leather', keyOf(name)), { name, picks: [...picks], ts: Date.now() }), 12000);
+    $('doneT').textContent = `${name}，已送出`;
+    $('doneL').replaceChildren(...picks.map((p, i) => el('li', { className: 'card' }, el('img', { src: `img/${p}.jpg`, alt: '' }), el('span', { textContent: NAME[p] }), el('b', { textContent: ORD[i] }))));
+    $('form').hidden = true; $('done').hidden = false; scrollTo(0, 0); $('doneT').focus({ preventScroll: true });
+  } catch (err) { console.error(err); say('還沒送出成功。請再按一次，或換手機網路再試。'); }
+  $('send').disabled = false; $('send').textContent = '送出';
+});
+$('again').onclick = () => { $('name').value = ''; picks = []; draw(); $('form').hidden = false; $('done').hidden = true; scrollTo(0, 0); $('name').focus(); };
+}
+</script>
+</body>
+</html>
